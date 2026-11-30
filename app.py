@@ -5995,6 +5995,9 @@ async def get_config(response: Response):
         # Self-host only: tells the dashboard the Gemini key is optional
         # because the moment picker runs on an OpenAI-compatible server.
         "localLlm": None if BILLING_ENABLED else llm_backend.describe(),
+        # Self-host: the server's own Gemini key (from .env) is the pipeline's
+        # fallback, so the dashboard need not prompt for one.
+        "hasGemini": None if BILLING_ENABLED else bool(os.environ.get("GEMINI_API_KEY")),
     }
 
 async def _probe_youtube_quality(url: str) -> dict:
