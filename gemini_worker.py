@@ -114,6 +114,10 @@ meaning is on the screen, not in the face.
 3. `video_title_for_youtube_short`: max 100 chars, same rule, in
    TRANSCRIPT_LANGUAGE, no fake claims.
 
+Brand voice (hooks and titles): no em dashes; short, direct sentences; name
+concrete outcomes and numbers over tool names unless the tool itself is the
+subject of the clip.
+
 The current hook and title below were written WITHOUT seeing the frames and
 are the kind of topic summary you must replace. Do not reuse their wording.
 
@@ -347,6 +351,14 @@ COPY RULES — ALL text fields (descriptions, title, hook) MUST be written in TR
 - `predicted_score`: honest 0-100 estimate of viral potential.
 - `why`: one sentence, max 20 words, naming what makes THIS moment worth a
   clip — the specific hook, claim, number or payoff, not the topic.
+
+BRAND VOICE — apply to every text field on top of the rules above:
+- Outcomes over gear: never name equipment, cameras, apps, software or brand
+  names in any hook, title or description. Write what the viewer sees or gets,
+  not which tool made it. "The gear is irrelevant."
+- No em dashes (—) in the output copy. End sentences with periods; join with commas.
+- Short, direct sentences. For a reaction or comedy moment, a lowercase
+  "pov: ..." hook ending in one emoji (😭 🥀 ✌️) reads more native than a headline.
 
 TRANSCRIPT_LANGUAGE: {language}
 VIDEO_DURATION_SECONDS: {video_duration}
