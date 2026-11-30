@@ -1,0 +1,28 @@
+{
+  "name": "cursed_pov",
+  "hook": {
+    "font": "/System/Library/Fonts/Supplemental/Verdana Bold.ttf",
+    "size_ratio": 0.055,
+    "color": "#FFFFFF",
+    "shadow_offset_ratio": 0.003,
+    "margin_top_ratio": 0.04
+  },
+  "caption": {
+    "font": "/System/Library/Fonts/Supplemental/Verdana Bold.ttf",
+    "size_ratio": 0.042,
+    "color": "#39FF14",
+    "shadow_offset_ratio": 0.003,
+    "margin_bottom_ratio": 0.07
+  },
+  "grade": {
+    "lut": "styles/luts/cursed.cube"
+  },
+  "demon_voice": {
+    "pitch_factor": 0.7,
+    "duration_s": 3.0
+  },
+  "flash_frames": 3,
+  "censor": true,
+  "censor_words_file": "styles/censor.txt",
+  "sfx_max_per_6s": 1
+}

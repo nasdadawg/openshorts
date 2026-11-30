@@ -19,6 +19,7 @@ __pycache__/
 temp_*
 uploads/
 downloads/
+.style_work/
 videos/
 output/
 
