@@ -19,9 +19,13 @@ RUN pip install --no-cache-dir pip==26.3
 # will ever use a GPU. CPU builds take the same versions from PyTorch's CPU
 # index first (keep the two pins in step with requirements.txt).
 ARG GPU=0
+# torch/torchvision wheels pre-downloaded on the host: the Docker VM's network
+# drops the 148 MB torch transfer mid-download (host download is reliable).
+COPY wheels/ /wheels/
 RUN if [ "$GPU" != "1" ]; then \
-      pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
-        torch==2.11.0 torchvision==0.26.0; \
+      pip install --no-cache-dir \
+        /wheels/torch-*.whl \
+        /wheels/torchvision-*.whl; \
     fi
 # Every other Python package comes from a full lock (direct and transitive
 # deps at exact versions) installed with --no-deps, so nothing unpinned gets

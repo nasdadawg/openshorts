@@ -7,6 +7,9 @@
 # YOLO model
 *.pt
 
+# Pre-downloaded torch wheels (large binaries; rebuilt from PyTorch's CPU index)
+wheels/
+
 # Python virtual environment
 .venv/
 __pycache__/
