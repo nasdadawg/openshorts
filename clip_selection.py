@@ -8,6 +8,8 @@ import math
 
 # USD per 1M tokens (input, output incl. thinking), from ai.google.dev pricing.
 MODEL_PRICES = {
+    "anthropic/claude-sonnet-5.5": (2.00, 10.00),
+    "anthropic/claude-sonnet-4.6": (3.00, 15.00),
     "gemini-3.5-flash": (1.50, 9.00),
     "gemini-3.1-flash-lite": (0.25, 1.50),
     "gemini-3-flash-preview": (0.50, 3.00),

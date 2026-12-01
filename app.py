@@ -6409,6 +6409,7 @@ async def process_endpoint(
     source_start: Optional[str] = Form(None),
     source_end: Optional[str] = Form(None),
     title: Optional[str] = Form(None),
+    model: Optional[str] = Form(None),
 ):
     api_key = await resolve_gemini(request)
     if not api_key and not (llm_backend.active() and not BILLING_ENABLED):
@@ -6450,6 +6451,7 @@ async def process_endpoint(
         source_start = body.get("source_start")
         source_end = body.get("source_end")
         title = body.get("title")
+        model = body.get("model")
 
     # Normalize output format (auto = keep pipeline default).
     if output_format not in ("vertical", "horizontal", "square"):
@@ -6579,7 +6581,7 @@ async def process_endpoint(
                                 detail=f"{name} must be between {lo:g} and {hi:g}")
         return int(val) if integer else val
 
-    n_clips = _gen_control(target_clips, "target_clips", 1, 15, integer=True)
+    n_clips = _gen_control(target_clips, "target_clips", 1, 40, integer=True)
     min_secs = _gen_control(clip_min_seconds, "clip_min_seconds", 5, 175)
     max_secs = _gen_control(clip_max_seconds, "clip_max_seconds", 10, 180)
     if min_secs is not None and max_secs is not None and max_secs < min_secs + 5:
@@ -6598,6 +6600,32 @@ async def process_endpoint(
     if title:
         env["TITLE"] = title
         print(f"[title] job={job_id} custom title set")
+
+    # Moment-picking model: self-host only, OpenRouter required for anything
+    # but the default Gemini model. Allowlisted — never pass a client string
+    # straight to the subprocess env.
+    MODEL_CHOICES = {
+        "gemini": "gemini-3.8-flash",
+        "claude": "anthropic/claude-sonnet-5.5",
+    }
+    if model:
+        chosen = MODEL_CHOICES.get(str(model).strip().lower())
+        if not chosen:
+            raise HTTPException(status_code=400,
+                                detail=f"model must be one of {list(MODEL_CHOICES)}")
+        if chosen != "gemini-3.8-flash" and not env.get("OPENROUTER_API_KEY"):
+            raise HTTPException(status_code=400,
+                                detail="This model needs OPENROUTER_API_KEY configured on the server.")
+        env["GEMINI_MODEL"] = chosen
+        # The live moment-picker path is llm_backend (LLM_BASE_URL/LLM_MODEL,
+        # an OpenAI-compatible-server abstraction already pointed at
+        # OpenRouter) when configured — it reads LLM_MODEL, not GEMINI_MODEL,
+        # so both must be overridden or this choice is silently ignored.
+        if env.get("LLM_BASE_URL"):
+            provider_prefix = "anthropic/" if chosen.startswith("anthropic/") else "google/"
+            bare = chosen.split("/", 1)[1] if "/" in chosen else chosen
+            env["LLM_MODEL"] = chosen if "/" in chosen else provider_prefix + bare
+        print(f"[model] job={job_id} moment-picking model={chosen}")
 
     # captions=false: the source already carries burned-in subtitles (or the
     # caller adds its own later), so skip the free auto-caption pass instead

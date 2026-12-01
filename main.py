@@ -2890,9 +2890,14 @@ def _run_gemini_stage(client, model_name, prompt, schema):
     the call goes there instead of Gemini and ``client`` is unused; the
     retry policy is shared because a local server has the same failure
     shapes (connection refused while the model loads, a truncated body,
-    a 5xx from a busy vLLM)."""
+    a 5xx from a busy vLLM).
+
+    With OPENROUTER_API_KEY set this is the live path for a self-hosted
+    OpenRouter-only setup: no GEMINI_API_KEY, no google-genai client, every
+    call (score + detail) routes through OpenRouter."""
     use_local = llm_backend.active()
-    config = None if use_local else genai_types.GenerateContentConfig(
+    use_openrouter = (not use_local) and bool(os.environ.get("OPENROUTER_API_KEY"))
+    config = None if (use_local or use_openrouter) else genai_types.GenerateContentConfig(
         response_mime_type="application/json",
         response_schema=schema,
     )
@@ -2901,6 +2906,11 @@ def _run_gemini_stage(client, model_name, prompt, schema):
         try:
             if use_local:
                 return llm_backend.generate_json(prompt, schema, model=model_name)
+            if use_openrouter:
+                import openrouter_client
+                resp = openrouter_client.generate(model_name, prompt, json_mode=True)
+                parsed = json.loads(resp["text"])
+                return parsed, gemini_worker._openrouter_cost(resp, model_name)
             response = client.models.generate_content(model=model_name, contents=prompt, config=config)
             # Policy blocks are deterministic — retrying only burns quota and
             # time, and the user deserves the real reason instead of a generic
@@ -2996,6 +3006,12 @@ def get_viral_clips(transcript_result, video_duration, viewer_clips=None):
         client = None
         model_name = llm_backend.model_name()
         print(f"\U0001f916  Analyzing with local LLM at {llm_backend.base_url()} (2-pass: score → detail)...")
+    elif os.environ.get("OPENROUTER_API_KEY"):
+        # OpenRouter-only self-host: no Google key, no genai client — every
+        # call routes through OpenRouter inside _run_gemini_stage.
+        print("\U0001f916  Analyzing via OpenRouter (2-pass: score → detail)...")
+        client = None
+        model_name = os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash"
     else:
         print("\U0001f916  Analyzing with Gemini (2-pass: score → detail)...")
         api_key = os.getenv("GEMINI_API_KEY")

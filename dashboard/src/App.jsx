@@ -1292,6 +1292,8 @@ function App() {
         layouts: data.layout && data.layout !== 'auto' ? data.layout : null,
         // Custom title overrides the AI hook text on every clip.
         title: data.title || null,
+        // 'gemini' or 'claude' (OpenRouter) — absent = server default.
+        model: data.model || null,
         // Set when the user took the quota wall's "clip the first N minutes"
         // offer: the server reserves N minutes and cuts the source to them.
         max_minutes: data.maxMinutes || null,

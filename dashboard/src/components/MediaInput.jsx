@@ -52,6 +52,7 @@ export default function MediaInput({ onProcess, isProcessing }) {
     const [targetClips, setTargetClips] = useState('');
     const [clipMinSeconds, setClipMinSeconds] = useState('');
     const [clipMaxSeconds, setClipMaxSeconds] = useState('');
+    const [model, setModel] = useState('');
     // Auto-hook: burn the AI hook text into every clip. On by default; the
     // choice persists so turning it off sticks across sessions.
     const [autoHook, setAutoHook] = useState(() => {
@@ -133,6 +134,7 @@ export default function MediaInput({ onProcess, isProcessing }) {
             autoHookStyle,
             layout,
             title: title.trim() || null,
+            model: model || null,
             sourceStart: range ? Math.round(range.start) : null,
             sourceEnd: range ? Math.round(range.end) : null,
         };
@@ -329,7 +331,7 @@ export default function MediaInput({ onProcess, isProcessing }) {
                             <div>
                                 <p className="eyebrow mb-1.5">clips to aim for</p>
                                 <input
-                                    type="number" min="1" max="15" step="1"
+                                    type="number" min="1" max="40" step="1"
                                     value={targetClips}
                                     onChange={(e) => setTargetClips(e.target.value)}
                                     placeholder="auto"
@@ -417,6 +419,19 @@ export default function MediaInput({ onProcess, isProcessing }) {
                                     maxLength={80}
                                     className="input-field !w-auto text-xs py-1.5 min-w-[220px]"
                                 />
+                            </div>
+                            <div className="col-span-1 sm:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-3 sm:pt-1 border-t border-rule">
+                                <span className="text-xs text-ink2">moment-picking model</span>
+                                <select
+                                    value={model}
+                                    onChange={(e) => setModel(e.target.value)}
+                                    className="input-field !w-auto text-xs py-1.5"
+                                    aria-label="moment-picking model"
+                                >
+                                    <option value="">Auto (server default)</option>
+                                    <option value="gemini">Gemini 3.8 Flash — fast, cheap</option>
+                                    <option value="claude">Claude Sonnet 5.5 — sharper comedy read, pricier</option>
+                                </select>
                             </div>
                         </div>
                     )}

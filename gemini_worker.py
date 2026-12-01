@@ -93,6 +93,14 @@ comedy, striking or funny shots, satisfying payoffs, dramatic movement, big
 reactions and facial expressions. These are moments the transcript alone would
 miss (a fire trick, a fall, a jump scare, a perfect reaction face).
 
+COMEDY-SPECIFIC VISUAL CUES — weigh these heavily: someone falling, flinching,
+or getting hit by something; a prank or stunt mid-action; an exaggerated or
+cringe facial reaction (wide eyes, jaw drop, disgust, shock); a visual
+punchline (a prop, a sign, a mismatch between what's said and shown); someone
+breaking character or corpsing/laughing; a slow-motion-worthy blunder. These
+often have NO distinctive words around them, which is exactly why the
+transcript pass misses them — your job is to catch them anyway.
+
 You are shown frames sampled ~2 per second from the whole video. Pick the
 {min_clips}–{max_clips} MOST engaging visual moments. Overlap with spoken
 punchlines is fine, but prefer moments the words would NOT surface on their own.
@@ -304,6 +312,15 @@ Rules:
   work with prior context score low.
 - Prefer windows with strong hooks, conflict, surprise, outrage, emotion,
   novelty, big numbers, or a clear payoff.
+- COMEDY & VIRAL SIGNALS — score these highly even when the topic looks
+  mundane: a punchline or joke landing (especially after a beat of setup),
+  a big reaction (laughing, screaming, shock, visible cringe), banter or
+  roasting that escalates, a callback to an earlier joke, absurd or
+  unexpected turns, physical comedy (falls, stunts, mishaps, pranks),
+  something going wrong in a funny way, and anything a comment section
+  would quote back. A moment that is funny but has no "viral topic" still
+  scores high; a moment on an interesting topic with no punch, reaction or
+  payoff does not.
 - A window may carry `viewers_clipped` / `viewer_clip_views`: the stream's own
   live viewers clipped that stretch themselves. That is strong evidence the
   moment lands even when the transcript looks thin (a chase, a crash, a scream),
@@ -350,6 +367,12 @@ CLIP RULES:
   A brilliant moment that needs the previous five minutes is not a clip.
   Fix this by moving the START earlier, never by cutting the ending short: a
   clip that loses its payoff to gain context has traded down.
+- PUNCHLINE TIMING: when the window holds a joke, a roast, a comedic reveal
+  or a reaction, the clip must not cut before the punchline lands or before
+  the reaction plays out. Include the beat of silence or breath right before
+  the punch (it is what makes the timing read as funny) and a half-second
+  of the reaction after it — a clip that cuts the instant the joke is said
+  loses the laugh.
 - HOW MANY: return {min_clips} to {max_clips} clips. Work through EVERY candidate
   window — they were already scored as the best moments in the video, so a window
   that yields nothing should be the exception, not the norm. Two or three clips

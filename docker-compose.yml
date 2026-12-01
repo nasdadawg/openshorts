@@ -13,8 +13,8 @@ services:
       # Unpinned: CLIP_TARGET_MIN/MAX would disable length-based scaling
       # entirely (every job gets the same fixed count regardless of
       # duration). CLIP_LONG_SECONDS_PER_CLIP controls the floor instead —
-      # one clip per 90s of source, so a 14-min video scales well past 6.
-      - CLIP_LONG_SECONDS_PER_CLIP=90
+      # one clip per 60s of source, so a 14-min video scales well past 6.
+      - CLIP_LONG_SECONDS_PER_CLIP=60
       - VISION_MOMENTS=1
     env_file:
       - .env
