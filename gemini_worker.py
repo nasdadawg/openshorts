@@ -31,6 +31,12 @@ class ScoreResponse(BaseModel):
     windows: List[ScoredWindowModel]
 
 
+class HookCandidateModel(BaseModel):
+    text: str
+    structure: str
+    score: int
+
+
 class DetailClipModel(BaseModel):
     start: float
     end: float
@@ -40,6 +46,11 @@ class DetailClipModel(BaseModel):
     video_description_for_instagram: str
     video_title_for_youtube_short: str
     viral_hook_text: str
+    # A/B hook generation: 3 candidates from different structures, each
+    # self-scored. viral_hook_text above is always the highest-scoring one —
+    # these are kept for transparency/debugging, not re-picked downstream.
+    # Defaulted so a model that skips this field still validates.
+    hook_candidates: List[HookCandidateModel] = []
     # One sentence on what makes THIS moment a clip, shown under the score in
     # the dashboard. Defaulted so a small local model that skips it does not
     # fail schema validation and lose the clip.
@@ -355,6 +366,14 @@ CLIP RULES:
 - Stay within the candidate window boundaries.
 - THE 2-SECOND RULE: the clip MUST open on its strongest moment. If the first
   2 seconds would not stop a cold viewer from scrolling, move the start or skip the clip.
+- RESULT-FIRST OPENING: when the window has a buildup followed by a reveal,
+  trick, reaction, or payoff, do NOT open on the buildup. Move the clip's
+  start to as close to the reveal/result/reaction as the STANDS ALONE rule
+  below still allows. A viewer must see the interesting thing happening or
+  already having happened within the first 2 seconds — a windup, a setup
+  sentence, or a "watch this" lead-in before the actual moment is a worse
+  clip than one that starts mid-action. This is the single highest-value
+  rule here: cold-open on the outcome, never the preamble.
 - Start slightly before the hook and end slightly after the payoff when possible.
 - When a window has `viewer_moments` ([start, end] stretches the stream's
   viewers clipped), the best clip of that window should cover the strongest
@@ -385,13 +404,17 @@ CLIP RULES:
   stronger one and drop the other. Two clips on the same broad topic are fine
   as long as each lands its own moment.
 
-HOOK PLAYBOOK — pick the strongest fitting pattern for `viral_hook_text` (max 10 words):
+HOOK PLAYBOOK — write 3 hook candidates from 3 DIFFERENT structures below,
+each max 10 words, self-score each 0-100 for scroll-stopping power, then set
+`viral_hook_text` to the text of whichever candidate scored highest:
+- Consequence/result first: state the outcome before the cause ("$440 gone in 45 minutes").
 - Open question: "Why does everyone get this wrong?"
 - Hot take / controversy: "Stop doing this. Seriously."
 - Number / fact shock: "97% of people miss this."
-- Story loop: "This one email almost ruined me."
+- Story loop / contradiction: "This one email almost ruined me." / something
+  that sounds wrong and is actually right.
 - POV / pattern interrupt: "POV: you finally understand it."
-(These are English PATTERNS — always write the actual hook in TRANSCRIPT_LANGUAGE.)
+(These are English PATTERNS — always write the actual hooks in TRANSCRIPT_LANGUAGE.)
 - ABOUT THIS MOMENT, NOT THE VIDEO: the hook and the title name the concrete
   thing that happens inside this clip — the tool being set up, the action,
   the number, the claim, the name. A line that could sit on any clip of this
@@ -430,7 +453,12 @@ Return only:
       "video_description_for_tiktok": "<description + hashtags>",
       "video_description_for_instagram": "<description + hashtags>",
       "video_title_for_youtube_short": "<title max 100 chars>",
-      "viral_hook_text": "<short overlay max 10 words>",
+      "viral_hook_text": "<short overlay max 10 words, the highest-scoring candidate below>",
+      "hook_candidates": [
+        {{"text": "<candidate 1>", "structure": "<pattern name>", "score": <0-100>}},
+        {{"text": "<candidate 2>", "structure": "<pattern name>", "score": <0-100>}},
+        {{"text": "<candidate 3>", "structure": "<pattern name>", "score": <0-100>}}
+      ],
       "why": "<one sentence, max 20 words>"
     }}
   ]

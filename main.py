@@ -2908,6 +2908,36 @@ def _call_claude_code_bridge(prompt, model="sonnet"):
             f"running on the host? ({e})") from e
 
 
+def _pick_best_hook_candidate(short: dict) -> None:
+    """A/B hook generation: if the model wrote hook_candidates but left
+    viral_hook_text blank (or a backend that ignores schema defaults omitted
+    it), fall back to the highest self-scored candidate. Mutates in place."""
+    if not isinstance(short, dict):
+        return
+    if (short.get("viral_hook_text") or "").strip():
+        return
+    candidates = short.get("hook_candidates") or []
+    if not isinstance(candidates, list) or not candidates:
+        return
+    best = None
+    for c in candidates:
+        if not isinstance(c, dict) or not (c.get("text") or "").strip():
+            continue
+        score = c.get("score")
+        score = score if isinstance(score, (int, float)) else -1
+        if best is None or score > best[0]:
+            best = (score, c["text"].strip())
+    if best:
+        short["viral_hook_text"] = best[1]
+
+
+def _normalize_detail_hooks(parsed):
+    if isinstance(parsed, dict):
+        for short in (parsed.get("shorts") or []):
+            _pick_best_hook_candidate(short)
+    return parsed
+
+
 def _run_gemini_stage(client, model_name, prompt, schema):
     """One schema-enforced model call with transient-error backoff.
     Returns (parsed_dict, cost_analysis).
@@ -2944,14 +2974,15 @@ def _run_gemini_stage(client, model_name, prompt, schema):
                     "price_estimated": False,
                     "subscription": True,
                 }
-                return parsed, cost
+                return _normalize_detail_hooks(parsed), cost
             if use_local:
-                return llm_backend.generate_json(prompt, schema, model=model_name)
+                parsed, cost = llm_backend.generate_json(prompt, schema, model=model_name)
+                return _normalize_detail_hooks(parsed), cost
             if use_openrouter:
                 import openrouter_client
                 resp = openrouter_client.generate(model_name, prompt, json_mode=True)
                 parsed = json.loads(resp["text"])
-                return parsed, gemini_worker._openrouter_cost(resp, model_name)
+                return _normalize_detail_hooks(parsed), gemini_worker._openrouter_cost(resp, model_name)
             response = client.models.generate_content(model=model_name, contents=prompt, config=config)
             # Policy blocks are deterministic — retrying only burns quota and
             # time, and the user deserves the real reason instead of a generic
@@ -2967,7 +2998,7 @@ def _run_gemini_stage(client, model_name, prompt, schema):
             else:
                 parsed = gemini_worker._parse_json_response_text(
                     gemini_worker._get_response_text(response))
-            return parsed, gemini_worker._calculate_cost_analysis(response, model_name)
+            return _normalize_detail_hooks(parsed), gemini_worker._calculate_cost_analysis(response, model_name)
         except gemini_worker.GeminiBlockedError:
             raise  # deterministic policy block — never retry
         except Exception as e:
