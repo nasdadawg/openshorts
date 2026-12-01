@@ -96,7 +96,13 @@ miss (a fire trick, a fall, a jump scare, a perfect reaction face).
 You are shown frames sampled ~2 per second from the whole video. Pick the
 {min_clips}–{max_clips} MOST engaging visual moments. Overlap with spoken
 punchlines is fine, but prefer moments the words would NOT surface on their own.
-Return a single JSON object with a top-level "shorts" array.
+Return a single JSON object with a top-level "shorts" array, where each short is:
+{"start": <seconds>, "end": <seconds>,
+ "viral_hook_text": "<scroll-stopping hook, max 10 words, 1-2 emojis>",
+ "video_title_for_youtube_short": "<YouTube title ≤100 chars>",
+ "video_description_for_tiktok": "<TikTok caption>",
+ "video_description_for_instagram": "<Instagram caption>"}
+Use exactly those key names.
 
 TIME CONTRACT — STRICT:
 - Timestamps in ABSOLUTE SECONDS from the start of the video (usable with

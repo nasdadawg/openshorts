@@ -3484,6 +3484,14 @@ def get_visual_moments(video_path, duration, language="en"):
             return get_visual_clips(video_path, duration, language=language)
         clean = []
         for s in parsed.get("shorts") or []:
+            if isinstance(s, dict):
+                # Normalize copy field names the model may vary.
+                if not (s.get("viral_hook_text") or "").strip():
+                    s["viral_hook_text"] = (s.get("hook_text") or s.get("hook")
+                                            or s.get("title") or "").strip()
+                if not (s.get("video_title_for_youtube_short") or "").strip():
+                    s["video_title_for_youtube_short"] = (s.get("title")
+                                                          or s.get("youtube_title") or "").strip()
             try:
                 s["start"] = max(0.0, float(s.get("start", 0)))
                 s["end"] = min(float(duration), float(s.get("end", 0)))
