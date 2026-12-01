@@ -6607,25 +6607,34 @@ async def process_endpoint(
     MODEL_CHOICES = {
         "gemini": "gemini-3.8-flash",
         "claude": "anthropic/claude-sonnet-5.5",
+        "claude_code": "claude-code",  # sentinel: routes via the host bridge, below
     }
     if model:
         chosen = MODEL_CHOICES.get(str(model).strip().lower())
         if not chosen:
             raise HTTPException(status_code=400,
                                 detail=f"model must be one of {list(MODEL_CHOICES)}")
-        if chosen != "gemini-3.8-flash" and not env.get("OPENROUTER_API_KEY"):
-            raise HTTPException(status_code=400,
-                                detail="This model needs OPENROUTER_API_KEY configured on the server.")
-        env["GEMINI_MODEL"] = chosen
-        # The live moment-picker path is llm_backend (LLM_BASE_URL/LLM_MODEL,
-        # an OpenAI-compatible-server abstraction already pointed at
-        # OpenRouter) when configured — it reads LLM_MODEL, not GEMINI_MODEL,
-        # so both must be overridden or this choice is silently ignored.
-        if env.get("LLM_BASE_URL"):
-            provider_prefix = "anthropic/" if chosen.startswith("anthropic/") else "google/"
-            bare = chosen.split("/", 1)[1] if "/" in chosen else chosen
-            env["LLM_MODEL"] = chosen if "/" in chosen else provider_prefix + bare
-        print(f"[model] job={job_id} moment-picking model={chosen}")
+        if chosen == "claude-code":
+            # Billed to the user's Claude subscription via claude_code_bridge.py
+            # on the host, not an API key — CLAUDE_CODE_MODE takes priority
+            # over llm_backend/OpenRouter inside get_viral_clips.
+            env["CLAUDE_CODE_MODE"] = "1"
+            env["CLAUDE_CODE_MODEL"] = "sonnet"
+            print(f"[model] job={job_id} moment-picking model=claude-code (subscription)")
+        else:
+            if chosen != "gemini-3.8-flash" and not env.get("OPENROUTER_API_KEY"):
+                raise HTTPException(status_code=400,
+                                    detail="This model needs OPENROUTER_API_KEY configured on the server.")
+            env["GEMINI_MODEL"] = chosen
+            # The live moment-picker path is llm_backend (LLM_BASE_URL/LLM_MODEL,
+            # an OpenAI-compatible-server abstraction already pointed at
+            # OpenRouter) when configured — it reads LLM_MODEL, not GEMINI_MODEL,
+            # so both must be overridden or this choice is silently ignored.
+            if env.get("LLM_BASE_URL"):
+                provider_prefix = "anthropic/" if chosen.startswith("anthropic/") else "google/"
+                bare = chosen.split("/", 1)[1] if "/" in chosen else chosen
+                env["LLM_MODEL"] = chosen if "/" in chosen else provider_prefix + bare
+            print(f"[model] job={job_id} moment-picking model={chosen}")
 
     # captions=false: the source already carries burned-in subtitles (or the
     # caller adds its own later), so skip the free auto-caption pass instead

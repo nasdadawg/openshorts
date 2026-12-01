@@ -431,6 +431,7 @@ export default function MediaInput({ onProcess, isProcessing }) {
                                     <option value="">Auto (server default)</option>
                                     <option value="gemini">Gemini 3.8 Flash — fast, cheap</option>
                                     <option value="claude">Claude Sonnet 5.5 — sharper comedy read, pricier</option>
+                                    <option value="claude_code">Claude Code — on your subscription, not a per-call charge</option>
                                 </select>
                             </div>
                         </div>

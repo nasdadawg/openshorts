@@ -2882,6 +2882,32 @@ def transcribe_video(video_path, slot_timeout=None):
 
     return transcript
 
+def _call_claude_code_bridge(prompt, model="sonnet"):
+    """POST to the host-side Claude Code bridge (claude_code_bridge.py).
+
+    The container can't reach the macOS Keychain where Claude Code's
+    subscription session lives, so a tiny HTTP server on the host shells
+    out to the `claude` CLI on our behalf. Returns {"text", "usage",
+    "total_cost_usd"}; raises on any failure (bridge down, claude CLI
+    error, timeout) so the retry loop in _run_gemini_stage can react.
+    """
+    import urllib.request
+    import urllib.error
+    url = os.environ.get("CLAUDE_CODE_BRIDGE_URL", "http://host.docker.internal:8787")
+    body = json.dumps({"prompt": prompt, "model": model}).encode()
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=200) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode()[:500]
+        raise RuntimeError(f"Claude Code bridge HTTP {e.code}: {detail}") from e
+    except urllib.error.URLError as e:
+        raise RuntimeError(
+            f"Claude Code bridge unreachable at {url} — is claude_code_bridge.py "
+            f"running on the host? ({e})") from e
+
+
 def _run_gemini_stage(client, model_name, prompt, schema):
     """One schema-enforced model call with transient-error backoff.
     Returns (parsed_dict, cost_analysis).
@@ -2896,14 +2922,29 @@ def _run_gemini_stage(client, model_name, prompt, schema):
     OpenRouter-only setup: no GEMINI_API_KEY, no google-genai client, every
     call (score + detail) routes through OpenRouter."""
     use_local = llm_backend.active()
-    use_openrouter = (not use_local) and bool(os.environ.get("OPENROUTER_API_KEY"))
-    config = None if (use_local or use_openrouter) else genai_types.GenerateContentConfig(
+    use_claude_code = bool(os.environ.get("CLAUDE_CODE_MODE"))
+    use_openrouter = (not use_local) and (not use_claude_code) and bool(os.environ.get("OPENROUTER_API_KEY"))
+    config = None if (use_local or use_openrouter or use_claude_code) else genai_types.GenerateContentConfig(
         response_mime_type="application/json",
         response_schema=schema,
     )
     max_attempts = 3
     for attempt in range(1, max_attempts + 1):
         try:
+            if use_claude_code:
+                resp = _call_claude_code_bridge(prompt, model=model_name)
+                parsed = json.loads(resp["text"])
+                usage = resp.get("usage") or {}
+                cost = {
+                    "input_tokens": usage.get("prompt_tokens", 0),
+                    "output_tokens": usage.get("completion_tokens", 0),
+                    "thinking_tokens": 0,
+                    "total_cost": resp.get("total_cost_usd", 0),
+                    "model": f"claude-code/{model_name}",
+                    "price_estimated": False,
+                    "subscription": True,
+                }
+                return parsed, cost
             if use_local:
                 return llm_backend.generate_json(prompt, schema, model=model_name)
             if use_openrouter:
@@ -3001,7 +3042,13 @@ def get_viral_clips(transcript_result, video_duration, viewer_clips=None):
     that hold them, and the hottest windows are guaranteed a shortlist slot.
     """
     language = str(transcript_result.get('language') or 'unknown')
-    if llm_backend.active():
+    if os.environ.get("CLAUDE_CODE_MODE"):
+        # Subscription-billed: the host-side bridge shells out to the
+        # `claude` CLI (Keychain auth, unreachable from this container).
+        print("\U0001f916  Analyzing with Claude Code (subscription, 2-pass: score → detail)...")
+        client = None
+        model_name = os.environ.get("CLAUDE_CODE_MODEL") or "sonnet"
+    elif llm_backend.active():
         # Self-hosted text model: no Google key needed for this stage.
         client = None
         model_name = llm_backend.model_name()
