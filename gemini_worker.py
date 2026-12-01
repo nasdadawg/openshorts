@@ -546,6 +546,30 @@ def _calculate_cost_analysis(response, model_name: str) -> Optional[dict]:
     }
 
 
+def _openrouter_cost(resp: dict, model_name: str) -> Optional[dict]:
+    """Cost analysis from an OpenRouter usage dict (OpenAI token names)."""
+    usage = resp.get("usage") or {}
+    prompt_tokens = usage.get("prompt_tokens", 0) or 0
+    output_tokens = usage.get("completion_tokens", 0) or 0
+    prices = lookup_model_prices(model_name)
+    price_estimated = prices is None
+    if prices is None:
+        prices = (0.50, 3.00)
+    input_price_per_million, output_price_per_million = prices
+    input_cost = (prompt_tokens / 1_000_000) * input_price_per_million
+    output_cost = (output_tokens / 1_000_000) * output_price_per_million
+    return {
+        "input_tokens": prompt_tokens,
+        "output_tokens": output_tokens,
+        "thinking_tokens": 0,
+        "input_cost": input_cost,
+        "output_cost": output_cost,
+        "total_cost": input_cost + output_cost,
+        "model": model_name,
+        "price_estimated": price_estimated,
+    }
+
+
 def _thinking_config_from_env(model_name: str):
     """GEMINI_THINKING_SCORE: off (default) | low | high | <token budget>.
 
@@ -601,16 +625,20 @@ def main() -> int:
     parser.add_argument("--model", default="gemini-2.5-flash")
     args = parser.parse_args()
 
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise SystemExit("Missing GEMINI_API_KEY.")
+    model_name = args.model
+    use_openrouter = bool(os.getenv("OPENROUTER_API_KEY"))
+    if use_openrouter:
+        client = config = None
+    else:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise SystemExit("Missing GEMINI_API_KEY or OPENROUTER_API_KEY.")
+        client = genai.Client(api_key=api_key)
+        config = _config_for_strategy(args.strategy, args.mode, model_name)
 
     with open(args.input_path, "r", encoding="utf-8") as f:
         payload = json.load(f)
 
-    model_name = args.model
-    client = genai.Client(api_key=api_key)
-    config = _config_for_strategy(args.strategy, args.mode, model_name)
     language = str(payload.get("language") or "unknown")
 
     template = SCORE_PROMPT_TEMPLATE if args.mode == "score" else DETAIL_PROMPT_TEMPLATE
@@ -627,25 +655,35 @@ def main() -> int:
         fmt["min_secs"], fmt["max_secs"] = clip_duration_bounds()
     prompt = template.format(**fmt)
 
-    _log(f"🤖 Gemini worker request: mode={args.mode} strategy={args.strategy} model={model_name} items={len(payload.get('windows', []))}")
-    response = client.models.generate_content(
-        model=model_name,
-        contents=prompt,
-        config=config,
-    )
+    _log(f"🤖 Gemini worker request: mode={args.mode} strategy={args.strategy} model={model_name} provider={'openrouter' if use_openrouter else 'gemini'} items={len(payload.get('windows', []))}")
 
-    raw_text = _get_response_text(response)
-    # With response_schema the SDK returns an already-validated object; fall
-    # back to the text-repair path only when that is unavailable.
-    parsed_obj = getattr(response, "parsed", None)
-    if parsed_obj is not None:
-        parsed = parsed_obj.model_dump() if hasattr(parsed_obj, "model_dump") else parsed_obj
-    else:
+    if use_openrouter:
+        import openrouter_client
+        temp = 0.9 if args.mode == "detail" else 0.2
+        resp = openrouter_client.generate(model_name, prompt, json_mode=True, temperature=temp)
+        raw_text = resp["text"]
         parsed = _parse_json_response_text(raw_text)
+        cost = _openrouter_cost(resp, model_name)
+    else:
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+            config=config,
+        )
+        raw_text = _get_response_text(response)
+        # With response_schema the SDK returns an already-validated object; fall
+        # back to the text-repair path only when that is unavailable.
+        parsed_obj = getattr(response, "parsed", None)
+        if parsed_obj is not None:
+            parsed = parsed_obj.model_dump() if hasattr(parsed_obj, "model_dump") else parsed_obj
+        else:
+            parsed = _parse_json_response_text(raw_text)
+        cost = _calculate_cost_analysis(response, model_name)
+
     result = {
         "mode": args.mode,
         "payload": parsed,
-        "cost_analysis": _calculate_cost_analysis(response, model_name),
+        "cost_analysis": cost,
         "raw_text": raw_text,
     }
     with open(args.output_path, "w", encoding="utf-8") as f:

@@ -123,12 +123,17 @@ def frames_at(video_path, times, width=None):
 
 def _ask_gemini(frames, prompt, api_key):
     """One vision call; returns the parsed dict. Split out so tests can stub it."""
+    model_name = os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite"
+    if os.environ.get("OPENROUTER_API_KEY"):
+        import openrouter_client
+        resp = openrouter_client.generate(model_name, prompt, images=frames, json_mode=True)
+        return json.loads(resp["text"]) or {}
+
     from google import genai
     from google.genai import types as genai_types
     import gemini_worker
 
     client = genai.Client(api_key=api_key)
-    model_name = os.environ.get("GEMINI_MODEL") or "gemini-3.1-flash-lite"
     parts = [genai_types.Part.from_bytes(data=b, mime_type="image/jpeg") for b in frames]
     response = client.models.generate_content(
         model=model_name,
