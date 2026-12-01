@@ -1267,8 +1267,9 @@ def composite_video(
     filter_parts = []
     concat_parts = []
 
-    # Normalize all segments to same resolution and fps for concat
-    norm = "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,fps=30,setsar=1"
+    # Normalize all segments to same resolution and fps for concat.
+    # Anamorphic fill — stretch to 1080x1920, no letterbox/pillarbox bars.
+    norm = "scale=1080:1920:force_original_aspect_ratio=disable,fps=30,setsar=1"
 
     for j, seg in enumerate(segments):
         if seg["type"] == "th":

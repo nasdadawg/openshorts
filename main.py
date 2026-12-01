@@ -3483,7 +3483,7 @@ def get_visual_moments(video_path, duration, language="en"):
             # video route) is the only vision option.
             return get_visual_clips(video_path, duration, language=language)
         clean = []
-        for s in parsed.get("shorts") or []:
+        for rank, s in enumerate(parsed.get("shorts") or []):
             if isinstance(s, dict):
                 # Normalize copy field names the model may vary.
                 if not (s.get("viral_hook_text") or "").strip():
@@ -3492,6 +3492,11 @@ def get_visual_moments(video_path, duration, language="en"):
                 if not (s.get("video_title_for_youtube_short") or "").strip():
                     s["video_title_for_youtube_short"] = (s.get("title")
                                                           or s.get("youtube_title") or "").strip()
+                # The model ranked these best-to-worst; give them a score on
+                # the same 0-100 scale the transcript pass uses so they
+                # survive merge/trim against transcript clips instead of
+                # always losing out (no score == 0 == always cut first).
+                s.setdefault("predicted_score", max(55, 85 - rank * 5))
             try:
                 s["start"] = max(0.0, float(s.get("start", 0)))
                 s["end"] = min(float(duration), float(s.get("end", 0)))

@@ -216,7 +216,7 @@ async def resolve_gemini(request: Request) -> Optional[str]:
     header = request.headers.get("X-Gemini-Key")
     if header:
         return header
-    return os.environ.get("GEMINI_API_KEY")
+    return os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENROUTER_API_KEY")
 
 
 async def resolve_upload_post(request: Request, body_key: Optional[str] = None):
@@ -5997,7 +5997,8 @@ async def get_config(response: Response):
         "localLlm": None if BILLING_ENABLED else llm_backend.describe(),
         # Self-host: the server's own Gemini key (from .env) is the pipeline's
         # fallback, so the dashboard need not prompt for one.
-        "hasGemini": None if BILLING_ENABLED else bool(os.environ.get("GEMINI_API_KEY")),
+        "hasGemini": None if BILLING_ENABLED else bool(
+            os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENROUTER_API_KEY")),
     }
 
 async def _probe_youtube_quality(url: str) -> dict:
