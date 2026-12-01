@@ -3418,6 +3418,89 @@ def get_visual_clips(video_path, video_duration, language="en", viewer_clips=Non
         print(f"❌ Gemini vision error: {e}")
         return None
 
+
+def _sample_frames(video_path, interval=2.0, width=640):
+    """JPEG bytes of frames sampled every ``interval`` seconds, ``width`` px wide."""
+    import cv2
+    cap = cv2.VideoCapture(video_path)
+    frames = []
+    try:
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        n_frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+        duration = n_frames / fps if fps else 0.0
+        t = 0.0
+        while t < duration:
+            cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000.0)
+            ok, frame = cap.read()
+            if ok:
+                h, w = frame.shape[:2]
+                scaled = cv2.resize(frame, (width, max(2, int(h * width / w))),
+                                    interpolation=cv2.INTER_AREA)
+                ok, buf = cv2.imencode(".jpg", scaled, [cv2.IMWRITE_JPEG_QUALITY, 80])
+                if ok:
+                    frames.append(buf.tobytes())
+            t += interval
+    finally:
+        cap.release()
+    return frames
+
+
+def get_visual_moments(video_path, duration, language="en"):
+    """Supplement the transcript pass: watch sampled frames and catch the VISUAL
+    moments the words miss (fire tricks, falls, reaction faces). Routes through
+    OpenRouter when configured, else the existing Gemini video-Files path.
+    Returns the {"shorts", "cost_analysis"} shape or None."""
+    model_name = os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash"
+    try:
+        v_min = int(os.environ.get("CLIP_TARGET_MIN", "3"))
+        v_max = max(v_min, int(os.environ.get("CLIP_TARGET_MAX", "15")))
+    except ValueError:
+        v_min, v_max = 3, 15
+    min_secs, max_secs = clip_duration_bounds()
+    prompt = gemini_worker.VISUAL_MOMENTS_PROMPT_TEMPLATE.format(
+        video_duration=round(duration, 3), language=language,
+        min_clips=v_min, max_clips=v_max, min_secs=min_secs, max_secs=max_secs)
+    try:
+        if os.environ.get("OPENROUTER_API_KEY"):
+            import openrouter_client
+            frames = _sample_frames(video_path, interval=2.0)
+            if len(frames) < 3:
+                print("⚠️ Visual moments: too few frames sampled; skipping.")
+                return None
+            print(f"🎬 Visual moments pass: {len(frames)} frames via OpenRouter ({model_name})")
+            resp = openrouter_client.generate(model_name, prompt, images=frames, json_mode=True)
+            parsed = json.loads(resp["text"]) or {}
+            if isinstance(parsed, list):
+                parsed = {"shorts": parsed}
+            usage = resp.get("usage") or {}
+            cost = {"model": model_name,
+                    "input_tokens": usage.get("prompt_tokens", 0),
+                    "output_tokens": usage.get("completion_tokens", 0),
+                    "total_cost": (usage.get("prompt_tokens", 0) / 1e6) * 0.75
+                                  + (usage.get("completion_tokens", 0) / 1e6) * 3.75}
+        else:
+            # No OpenRouter: the existing Gemini video-Files path (the silent
+            # video route) is the only vision option.
+            return get_visual_clips(video_path, duration, language=language)
+        clean = []
+        for s in parsed.get("shorts") or []:
+            try:
+                s["start"] = max(0.0, float(s.get("start", 0)))
+                s["end"] = min(float(duration), float(s.get("end", 0)))
+            except (TypeError, ValueError):
+                continue
+            if s["end"] - s["start"] >= 1.0:
+                clean.append(s)
+        if not clean:
+            print("⚠️ Visual moments pass returned no clips.")
+            return None
+        print(f"🎬 Visual moments: {len(clean)} clip(s) caught")
+        return {"shorts": clean, "cost_analysis": cost}
+    except Exception as e:
+        print(f"⚠️ Visual moments pass failed: {e}")
+        return None
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="AutoCrop-Vertical with Viral Clip Detection.")
     
@@ -3819,6 +3902,25 @@ if __name__ == '__main__':
             clips_data = early_clips
         elif transcript is not None:
             clips_data = get_viral_clips(transcript, duration, viewer_clips=viewer_clips)
+            # Supplement: catch the visual moments the transcript misses.
+            if os.environ.get("VISION_MOMENTS") == "1":
+                try:
+                    language = str((transcript or {}).get("language") or "en")
+                except AttributeError:
+                    language = "en"
+                visual = get_visual_moments(input_video, duration, language=language)
+                if visual and visual.get("shorts"):
+                    try:
+                        max_clips = int(os.environ.get("CLIP_TARGET_MAX", "12"))
+                    except ValueError:
+                        max_clips = 12
+                    merged = dedupe_overlapping(clips_data.get("shorts", []) + visual["shorts"])
+                    clips_data["shorts"] = trim_to_best(merged, max_clips)
+                    if visual.get("cost_analysis") and clips_data.get("cost_analysis"):
+                        tc = clips_data["cost_analysis"].get("total_cost") or 0
+                        vc = visual["cost_analysis"].get("total_cost") or 0
+                        clips_data["cost_analysis"]["total_cost"] = tc + vc
+                    print(f"🎬 Visual moments merged → {len(clips_data['shorts'])} total clips")
         else:
             clips_data = get_visual_clips(input_video, duration, viewer_clips=viewer_clips)
 

@@ -86,6 +86,31 @@ and an Instagram description, and a YouTube title ≤100 chars). Order clips bes
 to worst by how likely they are to stop a viewer scrolling.
 """
 
+VISUAL_MOMENTS_PROMPT_TEMPLATE = """You are a senior short-form video editor. This video HAS speech, but your job
+is to catch the moments that stand out VISUALLY — the beats that would stop a
+scroller even with the sound off: action, reveals, transformations, physical
+comedy, striking or funny shots, satisfying payoffs, dramatic movement, big
+reactions and facial expressions. These are moments the transcript alone would
+miss (a fire trick, a fall, a jump scare, a perfect reaction face).
+
+You are shown frames sampled ~2 per second from the whole video. Pick the
+{min_clips}–{max_clips} MOST engaging visual moments. Overlap with spoken
+punchlines is fine, but prefer moments the words would NOT surface on their own.
+Return a single JSON object with a top-level "shorts" array.
+
+TIME CONTRACT — STRICT:
+- Timestamps in ABSOLUTE SECONDS from the start of the video (usable with
+  ffmpeg -ss/-to).
+- Only numbers with up to 3 decimals (e.g. 0, 12.5, 47.250).
+- 0 <= start < end <= {video_duration}.
+- Each clip {min_secs:g} to {max_secs:g} seconds long.
+- Cut on visual scene changes, never mid-motion.
+
+For each clip write catchy copy in {language} (a scroll-stopping hook, a TikTok
+and an Instagram description, and a YouTube title ≤100 chars). Order clips best
+to worst by how likely they are to stop a viewer scrolling.
+"""
+
 
 # Grounded rewrite of hook + title for a clip whose meaning lives on screen
 # (SCREENCAST / WIDE / INSET stretches): the detail pass never saw a frame,
