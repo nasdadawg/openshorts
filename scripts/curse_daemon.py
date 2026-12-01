@@ -70,7 +70,7 @@ def main():
 
     while True:
         try:
-            for f in OUTPUT.glob("*.mp4"):
+            for f in OUTPUT.rglob("*.mp4"):
                 if not is_clean_clip(f):
                     continue
                 key = f.name

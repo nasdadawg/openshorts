@@ -157,33 +157,13 @@ def _wide_crop(input_video, orig_w, orig_h, out_w, out_h, start_f, end_f, focus)
 
 
 def general_filtergraph(out_w, out_h, content_h=None, orig_w=None, orig_h=None):
-    """Blurred-background 'general shot' layout: bg fills the frame (centre-
-    cropped, blurred), fg is scaled to a readable share of the height and
-    centred, overflowing the sides rather than floating small in the middle.
-
-    ``content_h`` overrides the height ratio. Passing the full-width height
-    turns the side-cropping off entirely, which is what a scene full of charts
-    or spreadsheets needs: the default 0.42 ratio buys presence by throwing away
-    ~24% of the width, and on that material the discarded columns are the point.
-
-    ``orig_w``/``orig_h`` floor the foreground at the height where the source
-    fills the output width. The 0.42 ratio buys presence on a LANDSCAPE source
-    by overflowing the sides; on a portrait one the same number is a shrink —
-    an already-9:16 upload came back as a 453px sliver floating over a blurred
-    copy of itself. Filling the width is the floor, never the target.
+    """Anamorphic stretch: scale the source to the full output frame with aspect
+    ratio disabled, so a landscape source fills 9:16 with no bars and no blurred
+    background. (Replaces the old blurred-background 'general shot' layout at the
+    user's request: fill the frame, stretch, no boxes.)
     """
-    fg_h = content_h if content_h else int(out_h * GENERAL_CONTENT_HEIGHT_RATIO)
-    if orig_w and orig_h:
-        fg_h = max(fg_h, full_width_content_height(orig_w, orig_h, out_w))
-    fg_h += fg_h % 2
     return (
-        f"[0:v]split=2[bga][fga];"
-        f"[bga]{blurred_backdrop(out_w, out_h, 12)}[bg];"
-        # Scale by HEIGHT, then trim any overflow to the output width. crop
-        # centres by default, and min() makes it a no-op when the scaled source
-        # is already narrower than the frame (portrait/square sources).
-        f"[fga]scale=-2:{fg_h},crop=w=min(iw\\,{out_w}):h=ih[fg];"
-        f"[bg][fg]overlay=x=(W-w)/2:y=(H-h)/2,setsar=1[v]"
+        f"[0:v]scale={out_w}:{out_h}:force_original_aspect_ratio=disable,setsar=1[v]"
     )
 
 

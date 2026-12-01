@@ -8,6 +8,10 @@ services:
       - .:/app
       - /app/__pycache__
       - ./output:/app/output
+    environment:
+      - GEMINI_MODEL=gemini-3.8-flash
+      - CLIP_TARGET_MIN=6
+      - CLIP_TARGET_MAX=12
     restart: unless-stopped
 
   frontend:
