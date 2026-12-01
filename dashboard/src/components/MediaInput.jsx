@@ -67,6 +67,8 @@ export default function MediaInput({ onProcess, isProcessing }) {
     const [layout, setLayout] = useState(() => {
         try { return localStorage.getItem('os_layout') || 'auto'; } catch { return 'auto'; }
     });
+    // Custom title: overrides the AI hook text on every clip when set.
+    const [title, setTitle] = useState('');
     const infoRef = useRef(null);
 
     // Close the compatibility popover on any outside click.
@@ -130,6 +132,7 @@ export default function MediaInput({ onProcess, isProcessing }) {
             autoHook,
             autoHookStyle,
             layout,
+            title: title.trim() || null,
             sourceStart: range ? Math.round(range.start) : null,
             sourceEnd: range ? Math.round(range.end) : null,
         };
@@ -403,6 +406,17 @@ export default function MediaInput({ onProcess, isProcessing }) {
                                         afterwards with its hook button.
                                     </p>
                                 )}
+                            </div>
+                            <div className="col-span-1 sm:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-3 sm:pt-1 border-t border-rule">
+                                <span className="text-xs text-ink2">title (optional)</span>
+                                <input
+                                    type="text"
+                                    value={title}
+                                    onChange={(e) => setTitle(e.target.value)}
+                                    placeholder="Custom title on every clip"
+                                    maxLength={80}
+                                    className="input-field !w-auto text-xs py-1.5 min-w-[220px]"
+                                />
                             </div>
                         </div>
                     )}

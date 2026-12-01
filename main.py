@@ -3831,6 +3831,15 @@ if __name__ == '__main__':
         else:
             print(f"🔥 Found {len(clips_data['shorts'])} clips!")
 
+            # Custom title (TITLE env from /api/process): overrides the AI
+            # hook text on every clip so the user's own line ships verbatim.
+            title = os.environ.get("TITLE", "").strip()
+            if title:
+                for clip in clips_data['shorts']:
+                    clip['viral_hook_text'] = title
+                    clip['video_title_for_youtube_short'] = title
+                print(f"✏️ Custom title applied to all clips: {title!r}")
+
             if light_mode:
                 if light_remote:
                     import light_source
